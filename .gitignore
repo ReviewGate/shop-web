@@ -1,0 +1,17 @@
+# Build
+/dist
+/out-tsc
+/.angular
+
+# Dependencies
+/node_modules
+
+# Logs and temporary files
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+
+# Editors
+/.idea
+/.vscode/*
+!/.vscode/extensions.json
