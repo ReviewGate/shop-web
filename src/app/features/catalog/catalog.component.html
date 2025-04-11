@@ -1,0 +1,118 @@
+<section class="catalog">
+  <h1 class="catalog__title">{{ 'catalog.title' | translate }}</h1>
+
+  <div class="catalog__search">
+    <label class="catalog__search-label" for="catalog-search">
+      {{ 'catalog.search.label' | translate }}
+    </label>
+    <input
+      id="catalog-search"
+      class="catalog__search-input"
+      type="search"
+      autocomplete="off"
+      [value]="initialSearchQuery"
+      [attr.placeholder]="'catalog.search.placeholder' | translate"
+      (input)="onSearchInput($event)"
+    />
+  </div>
+
+  @if (state$ | async; as state) {
+    @switch (state.status) {
+      @case ('loading') {
+        <p class="catalog__status" role="status">{{ 'catalog.state.loading' | translate }}</p>
+        <ul class="catalog__grid" aria-hidden="true">
+          @for (cell of skeletonCells; track cell) {
+            <li class="catalog__skeleton"></li>
+          }
+        </ul>
+      }
+
+      @case ('error') {
+        <div class="catalog__message" role="alert">
+          <h2 class="catalog__message-title">{{ 'catalog.state.error.title' | translate }}</h2>
+          <p class="catalog__message-text">{{ 'catalog.state.error.hint' | translate }}</p>
+          <button class="button button--primary" type="button" (click)="onRetry()">
+            {{ 'catalog.state.error.retry' | translate }}
+          </button>
+        </div>
+      }
+
+      @case ('ready') {
+        @if (state.products.length === 0) {
+          <div class="catalog__message">
+            <h2 class="catalog__message-title">{{ 'catalog.state.empty.title' | translate }}</h2>
+            <p class="catalog__message-text">{{ 'catalog.state.empty.hint' | translate }}</p>
+          </div>
+        } @else {
+          <p class="visually-hidden" role="status">
+            {{ 'catalog.results.count' | translate: { count: state.products.length } }}
+          </p>
+
+          <ul class="catalog__grid">
+            @for (product of state.products; track product.id) {
+              <li class="catalog__cell">
+                <article class="product-card">
+                  <img
+                    class="product-card__image"
+                    [src]="product.imageUrl"
+                    [alt]="product.title"
+                    width="240"
+                    height="240"
+                    loading="lazy"
+                  />
+
+                  <p class="product-card__brand">{{ product.brand }}</p>
+                  <h2 class="product-card__title">{{ product.title }}</h2>
+
+                  <p class="product-card__price">
+                    <span class="product-card__price-current">
+                      {{ product.priceMinor | money }}
+                    </span>
+
+                    @if (product.oldPriceMinor !== null) {
+                      <span class="product-card__price-old">
+                        <span class="visually-hidden">
+                          {{ 'catalog.card.oldPrice' | translate }}
+                        </span>
+                        <s>{{ product.oldPriceMinor | money }}</s>
+                      </span>
+                    }
+                  </p>
+
+                  @if (product.isAvailable) {
+                    <button
+                      class="button button--primary product-card__action"
+                      type="button"
+                      [attr.aria-label]="
+                        'catalog.card.addAria' | translate: { title: product.title }
+                      "
+                      (click)="onAddToCart(product)"
+                    >
+                      {{ 'catalog.card.add' | translate }}
+                    </button>
+                  } @else {
+                    <p class="product-card__unavailable">
+                      {{ 'catalog.card.unavailable' | translate }}
+                    </p>
+                  }
+
+                  @if (addedProductId() === product.id) {
+                    <p class="product-card__note" role="status">
+                      {{ 'catalog.card.added' | translate }}
+                    </p>
+                  }
+
+                  @if (failedProductId() === product.id) {
+                    <p class="product-card__note product-card__note--error" role="alert">
+                      {{ 'catalog.card.addFailed' | translate }}
+                    </p>
+                  }
+                </article>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  }
+</section>
