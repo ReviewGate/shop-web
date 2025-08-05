@@ -1,0 +1,107 @@
+<section class="cart">
+  <h1 class="cart__title">{{ 'cart.title' | translate }}</h1>
+
+  @if (hasOperationError()) {
+    <p class="cart__operation-error" role="alert">{{ 'cart.operation.failed' | translate }}</p>
+  }
+
+  @if (state$ | async; as state) {
+    @switch (state.status) {
+      @case ('loading') {
+        <p class="cart__status" role="status">{{ 'cart.state.loading' | translate }}</p>
+      }
+
+      @case ('error') {
+        <div class="cart__message" role="alert">
+          <h2 class="cart__message-title">{{ 'cart.state.error.title' | translate }}</h2>
+          <p class="cart__message-text">{{ 'cart.state.error.hint' | translate }}</p>
+        </div>
+      }
+
+      @case ('ready') {
+        @if (state.lines.length === 0) {
+          <div class="cart__message">
+            <h2 class="cart__message-title">{{ 'cart.state.empty.title' | translate }}</h2>
+            <p class="cart__message-text">{{ 'cart.state.empty.hint' | translate }}</p>
+            <a class="button button--primary" [routerLink]="links.catalog">
+              {{ 'cart.state.empty.action' | translate }}
+            </a>
+          </div>
+        } @else {
+          <ul class="cart__lines">
+            @for (line of state.lines; track line.item.productId) {
+              <li class="cart-line">
+                <img
+                  class="cart-line__image"
+                  [src]="line.item.imageUrl"
+                  [alt]="line.item.title"
+                  width="96"
+                  height="96"
+                  loading="lazy"
+                />
+
+                <div class="cart-line__info">
+                  <h2 class="cart-line__title">{{ line.item.title }}</h2>
+                  <p class="cart-line__unit">
+                    <span class="cart-line__unit-label">
+                      {{ 'cart.item.unitPrice' | translate }}
+                    </span>
+                    <span>{{ line.item.priceMinor | money }}</span>
+                  </p>
+                </div>
+
+                <div
+                  class="cart-line__quantity"
+                  role="group"
+                  [attr.aria-label]="'cart.item.quantity' | translate"
+                >
+                  <button
+                    class="button button--ghost cart-line__step"
+                    type="button"
+                    [attr.aria-label]="'cart.item.decrease' | translate: { title: line.item.title }"
+                    (click)="onDecrease(line)"
+                  >
+                    <span aria-hidden="true">−</span>
+                  </button>
+
+                  <output class="cart-line__count">{{ line.item.quantity }}</output>
+
+                  <button
+                    class="button button--ghost cart-line__step"
+                    type="button"
+                    [disabled]="line.item.quantity >= maxQuantity"
+                    [attr.aria-label]="'cart.item.increase' | translate: { title: line.item.title }"
+                    (click)="onIncrease(line)"
+                  >
+                    <span aria-hidden="true">+</span>
+                  </button>
+                </div>
+
+                <p class="cart-line__total">{{ line.totalMinor | money }}</p>
+
+                <button
+                  class="button button--link cart-line__remove"
+                  type="button"
+                  [attr.aria-label]="'cart.item.remove' | translate: { title: line.item.title }"
+                  (click)="onRemove(line)"
+                >
+                  {{ 'cart.item.removeShort' | translate }}
+                </button>
+              </li>
+            }
+          </ul>
+
+          <footer class="cart__summary">
+            <p class="cart__total">
+              <span>{{ 'cart.summary.total' | translate }}</span>
+              <span class="cart__total-value">{{ state.totalMinor | money }}</span>
+            </p>
+            <a class="button button--ghost" [routerLink]="links.catalog">
+              {{ 'cart.summary.continue' | translate }}
+            </a>
+          </footer>
+        }
+      }
+    }
+  }
+</section>
