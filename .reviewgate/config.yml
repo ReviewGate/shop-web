@@ -1,0 +1,140 @@
+# ReviewGate — review config for shop-web. Versioned through the pull request; the bot reads it on every run.
+version: 1
+language: ru
+preset: angular
+angular:
+  a11y: true             # public storefront — ARIA state, keyboard, focus
+severity_gate: off       # the bot does not block the merge; critical = 🔴 in a comment, nothing more
+tests: optional          # unit tests are not mandatory here — do not flag their absence
+
+# The review schema. By default only model is given; if a validator is needed, you add
+# validate_model. The storefront is the face of the company, so the schema here is the maximum one: two independent
+# generators and an arbiter. More expensive than the usual one, but it catches what a single model misses.
+llm:
+  model: claude-sonnet-5          # generator (default)
+  extra_generators:               # ensemble: extra independent generators (maximum quality)
+    - model: claude-opus-4-8
+  arbiter:                        # the arbiter — the strongest model rules on the merged findings
+    model: claude-fable-5
+
+  full_file_context: true         # full files plus imported neighbours, not only the diff
+  environment_context: true       # stack versions in the prompt — the preset's version discipline leans on them
+
+# The collapsed 🔬 block in the summary: model calls with timings, what the judge dropped and why.
+# There is no code in the block — run metadata only. It helps calibrate the rules.
+diagnostics: true
+
+# Unambiguous mechanical fixes are rendered as a native suggestion block (one-click Apply).
+committable_suggestions: true
+
+# Review cost in the summary: a line with the run's tokens plus money. Money is only computed if
+# a price is set for EVERY model of the run. Price = $ per 1M tokens; currency "$" means we count directly
+# in dollars, no exchange rate needed.
+cost:
+  show: true
+  currency: "$"
+  models:
+    claude-fable-5:    { input: 10, output: 50 }
+    claude-opus-4-8:   { input: 5,  output: 25 }
+    claude-sonnet-5:   { input: 3,  output: 15 }
+    claude-sonnet-4-6: { input: 3,  output: 15 }
+    claude-haiku-4-5:  { input: 1,  output: 5 }
+
+# The bot answers replies in its own review threads and @mentions in other people's threads.
+reply:
+  enabled: true
+  max_replies_per_thread: 3
+
+# We review pull requests from a working branch into an integration one; back-merges and syncs are skipped quietly.
+integration_branches:
+  - main
+  - "release/**"
+
+# Team rules = only what our ESLint/Stylelint does NOT catch. The id becomes the finding's ruleId,
+# and (ADR-XXX) points at our own canon in docs/adr.
+rules:
+  # ── Layers and boundaries ──
+  - id: state-through-facade
+    description: "A component gets screen state only through a facade (*.facade.ts). Injecting Store, HttpClient or *.api.ts straight into a component is not allowed: a screen must depend on one facade, not on how the data is stored. This is about feature components; the facade itself is required to talk to the api layer (ADR-001)."
+    severity: critical
+  - id: http-only-in-api-layer
+    description: "Network calls live only in the *.api.ts layer. Domain services, facades and resolvers never call HttpClient directly (ADR-001)."
+    severity: critical
+  - id: web-api-di-tokens
+    description: "Direct access to window/document/localStorage/navigator/location breaks server-side rendering. Use the DI tokens (WINDOW, DOCUMENT, LOCAL_STORAGE) from core/tokens (ADR-002)."
+    severity: critical
+
+  # ── Streams ──
+  - id: no-leaking-subscriptions
+    description: "Unsubscribing: prefer the async pipe in the template, then takeUntilDestroyed with an explicit inject(DestroyRef). A manual subscribe() with no lifecycle management is a leak, even when the stream looks finite (ADR-003)."
+    severity: critical
+  - id: debounce-user-input
+    description: "Input fields that drive an API request must use debounceTime of at least 300 ms plus distinctUntilChanged. Without it a request goes out on every keystroke (ADR-004)."
+    severity: warning
+  - id: flat-pipe
+    description: "Keep the pipe flat: a callback longer than roughly 3 lines moves into a private method; side effects belong strictly in tap() (ADR-003)."
+    severity: warning
+
+  # ── Data and screen states ──
+  - id: three-states-on-load
+    description: "Every data load handles three states: loading, error, empty result. A missing error branch is a defect, not an unfinished touch: the user is left with a skeleton forever (ADR-004)."
+    severity: warning
+  - id: money-in-minor-units
+    description: "Money is stored and passed as an integer number of cents. parseFloat/toFixed and floating-point arithmetic over dollar amounts are forbidden; formatting goes through MoneyPipe only (ADR-005)."
+    severity: critical
+  - id: dead-data-flow
+    description: "Dead streams: a subscription whose only action is to unsubscribe; a field or branch duplicating an existing stream after a refactor; a computed value that is never rendered. Fields of server DTOs do not count as dead."
+    severity: warning
+
+  # ── Contracts ──
+  - id: public-io-is-a-contract
+    description: "Renaming, removing or retyping a public @Input()/@Output() of a shared component is a breaking change for neighbouring teams. The same pull request needs a CHANGELOG.md entry and updated consumers (ADR-006)."
+    severity: critical
+
+  # ── Templates and styles ──
+  - id: no-static-inline-style
+    description: "A static inline style (a style attribute with a constant) is not allowed — the value belongs to an SCSS class. A dynamic [style.x] binding is fine (ADR-007)."
+    severity: warning
+  - id: no-ng-deep
+    description: "::ng-deep is not allowed in new code — the styles leak outside the component (ADR-007)."
+    severity: warning
+
+  # ── Naming and small things ──
+  - id: routes-from-constants
+    description: "Routing paths are never written as strings in templates or components — only constants from app.routes.ts (ADR-008)."
+    severity: comment
+  - id: boolean-prefix-naming
+    description: "Boolean properties and streams carry a predicate prefix is/has/with (loading → isLoading). New and changed code only; do not rename fields of server DTOs."
+    severity: comment
+  - id: user-facing-text-via-i18n
+    description: "Text the user sees is set through i18n keys, not as strings in the template (ADR-009)."
+    severity: comment
+
+# Explicit team assumptions — "this is not a problem, do not flag it". The generator, the judge and
+# the thread replies all see them; a whole class of false positives goes quiet.
+dont_flag:
+  - "Test attributes and locators (data-testid) belong to the QA team — we do not comment on their naming or uniqueness"
+  - "Inline templates in small presentational components are our convention — do not propose moving them to a separate file"
+  - "A wrapper component with no state of its own and no OnPush is fine"
+  - "We deliberately do not use index.ts barrel files — do not propose introducing them"
+
+ignore:
+  - "**/*.spec.ts"          # tests are optional (see tests: optional)
+  - "src/environments/**"
+  - "src/assets/**"
+  - "**/*.min.*"
+  - "**/*.map"
+  - "**/*.svg"
+  - "**/*.png"
+  - "**/*.jpg"
+
+# An addition to the bot's default guideline: storefront specifics only. Angular expertise,
+# resilience and performance already come from the preset — we do not repeat them.
+review_prompt:
+  mode: extend
+  text: |
+    The storefront is public and indexed by search engines, so also look at:
+    - The markup of product cards and prices: broken semantics hits search results, not just layout.
+    - Data arriving from query parameters and external links: nobody has validated it.
+    - How the screen behaves on an empty or partial API response — the catalogue must stay alive.
+    Do not touch pure style issues or anything the linter already catches.
