@@ -19,7 +19,6 @@ import {
   CartItem,
   MAX_ITEM_QUANTITY,
   MIN_ITEM_QUANTITY,
-  cartItemCount,
   cartTotalMinor,
   lineTotalMinor,
 } from '../../core/models/cart.model';
@@ -70,6 +69,11 @@ export class CartFacade {
     this.changedCarts.pipe(map(toReadyState)),
   ).pipe(shareReplay({ bufferSize: 1, refCount: true }));
 
+  /** A live item counter for the header badge: follows the cart state. */
+  readonly itemCount$: Observable<number | null> = this.state$.pipe(
+    map((state) => (state.status === 'ready' ? countItems(state.lines) : null)),
+  );
+
   addItem(productId: string): Observable<CartOperationResult> {
     return this.applyChange(this.api.addItem(productId, ADDED_QUANTITY));
   }
@@ -87,18 +91,6 @@ export class CartFacade {
 
   removeItem(productId: string): Observable<CartOperationResult> {
     return this.applyChange(this.api.removeItem(productId));
-  }
-
-  /**
-   * A snapshot for the header badge: taken once, does not follow cart changes.
-   * `null` — the cart has not loaded; showing zero in that case is wrong, the person may
-   * well have items in it.
-   */
-  itemCountSnapshot(): Observable<number | null> {
-    return this.api.fetchCart().pipe(
-      map(cartItemCount),
-      catchError(() => of(null)),
-    );
   }
 
   private loadCart(): Observable<CartState> {
@@ -128,4 +120,8 @@ function toReadyState(cart: Cart): CartState {
 
 function toCartLine(item: CartItem): CartLine {
   return { item, totalMinor: lineTotalMinor(item) };
+}
+
+function countItems(lines: readonly CartLine[]): number {
+  return lines.reduce((count, line) => count + line.item.quantity, 0);
 }

@@ -24,7 +24,3 @@ export function lineTotalMinor(item: CartItem): number {
 export function cartTotalMinor(cart: Cart): number {
   return cart.items.reduce((total, item) => total + lineTotalMinor(item), 0);
 }
-
-export function cartItemCount(cart: Cart): number {
-  return cart.items.reduce((count, item) => count + item.quantity, 0);
-}

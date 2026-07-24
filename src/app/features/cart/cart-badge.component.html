@@ -1,10 +1,9 @@
-@let itemCount = itemCount$ | async;
-
 <a
   class="cart-badge"
   [class.cart-badge--compact]="size() === 'compact'"
+  [class.cart-badge--bumped]="bumped()"
   [routerLink]="links.cart"
-  [attr.aria-label]="'cart.badge.label' | translate: { count: itemCount ?? 0 }"
+  [attr.aria-label]="'cart.badge.label' | translate: { count: itemCount() ?? 0 }"
 >
   <svg class="cart-badge__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path
@@ -20,7 +19,7 @@
   </svg>
 
   <!-- The count is unknown — the badge stays without a number. -->
-  @if (itemCount !== null) {
-    <span class="cart-badge__count">{{ itemCount }}</span>
+  @if (itemCount() !== null) {
+    <span class="cart-badge__count">{{ itemCount() }}</span>
   }
 </a>
