@@ -4,7 +4,7 @@ language: ru
 preset: angular
 angular:
   a11y: true             # public storefront — ARIA state, keyboard, focus
-severity_gate: off       # the bot does not block the merge; critical = 🔴 in a comment, nothing more
+severity_gate: critical  # 🔴 critical blocks the merge (check run); warning/comment do not
 tests: optional          # unit tests are not mandatory here — do not flag their absence
 
 # The review schema. By default only model is given; if a validator is needed, you add
