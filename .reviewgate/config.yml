@@ -11,11 +11,12 @@ tests: optional          # unit tests are not mandatory here — do not flag the
 # validate_model. The storefront is the face of the company, so the schema here is the maximum one: two independent
 # generators and an arbiter. More expensive than the usual one, but it catches what a single model misses.
 llm:
-  model: claude-sonnet-5          # generator (default)
-  extra_generators:               # ensemble: extra independent generators (maximum quality)
-    - model: claude-opus-4-8
+  model: claude-sonnet-5          # primary generator
+  extra_generators:               # ensemble: a second generator from another vendor (multi-vendor)
+    - backend: deepseek           # DeepSeek from the installation env — an independent view, cheap
+      model: deepseek-v4-pro
   arbiter:                        # the arbiter — the strongest model rules on the merged findings
-    model: claude-fable-5
+    model: claude-opus-4-8
 
   full_file_context: true         # full files plus imported neighbours, not only the diff
   environment_context: true       # stack versions in the prompt — the preset's version discipline leans on them
@@ -39,6 +40,7 @@ cost:
     claude-sonnet-5:   { input: 3,  output: 15 }
     claude-sonnet-4-6: { input: 3,  output: 15 }
     claude-haiku-4-5:  { input: 1,  output: 5 }
+    deepseek-v4-pro:   { input: 0.5, output: 2 }
 
 # The bot answers replies in its own review threads and @mentions in other people's threads.
 reply:
