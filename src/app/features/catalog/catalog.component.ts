@@ -7,6 +7,7 @@ import { Product } from '../../core/models/product.model';
 import { MoneyPipe } from '../../shared/money.pipe';
 import { TranslatePipe } from '../../shared/translate.pipe';
 import { CartOperationResult } from '../cart/cart.facade';
+import { CatalogFilterComponent } from './catalog-filter.component';
 import { CatalogFacade, CatalogState } from './catalog.facade';
 
 /** Roughly this many cards fit above the fold. */
@@ -14,7 +15,7 @@ const SKELETON_CELLS = [0, 1, 2, 3, 4, 5];
 
 @Component({
   selector: 'shop-catalog',
-  imports: [AsyncPipe, MoneyPipe, TranslatePipe],
+  imports: [AsyncPipe, MoneyPipe, TranslatePipe, CatalogFilterComponent],
   templateUrl: './catalog.component.html',
   styleUrl: './catalog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +37,10 @@ export class CatalogComponent {
     const input = event.target as HTMLInputElement;
 
     this.facade.search(input.value);
+  }
+
+  protected onBrandSelected(brand: string | null): void {
+    this.facade.filterByBrand(brand);
   }
 
   protected onRetry(): void {
