@@ -1,8 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
-import { Observable } from 'rxjs';
 
-import { CatalogApi } from '../../core/api/catalog.api';
+import { CatalogFacade } from './catalog.facade';
 
 @Component({
   selector: 'shop-catalog-filter',
@@ -12,12 +11,11 @@ import { CatalogApi } from '../../core/api/catalog.api';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogFilterComponent {
-  // The brand list is static, so we did not add a dedicated facade method for it.
-  private readonly api = inject(CatalogApi);
+  private readonly facade = inject(CatalogFacade);
 
   readonly brandSelected = output<string | null>();
 
-  protected readonly brands$: Observable<readonly string[]> = this.api.fetchBrands();
+  protected readonly brands$ = this.facade.brands$;
   protected readonly activeBrand = signal<string | null>(null);
 
   protected onSelect(brand: string | null): void {

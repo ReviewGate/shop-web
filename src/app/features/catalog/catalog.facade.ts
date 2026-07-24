@@ -73,6 +73,11 @@ export class CatalogFacade {
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
+  /** Brands for the catalogue filter: delegated to the API; on error an empty list (the filter stays hidden). */
+  readonly brands$: Observable<readonly string[]> = this.api.fetchBrands().pipe(
+    catchError(() => of<readonly string[]>([])),
+  );
+
   search(query: string): void {
     this.searchQueries.next(query);
   }
