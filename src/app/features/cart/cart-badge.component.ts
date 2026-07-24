@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import { ROUTE_LINKS } from '../../app.routes';
@@ -19,6 +28,7 @@ const BUMP_DURATION_MS = 300;
 })
 export class CartBadgeComponent implements OnInit {
   private readonly facade = inject(CartFacade);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly size = input<CartBadgeSize>('regular');
 
@@ -28,7 +38,7 @@ export class CartBadgeComponent implements OnInit {
 
   ngOnInit(): void {
     // The badge follows the cart and bumps on every change of the number.
-    this.facade.itemCount$.subscribe((count) => {
+    this.facade.itemCount$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((count) => {
       this.itemCount.set(count);
       this.triggerBump();
     });
