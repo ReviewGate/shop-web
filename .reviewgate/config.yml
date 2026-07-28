@@ -1,59 +1,78 @@
-# ReviewGate — review config for shop-web. Versioned through the pull request; the bot reads it on every run.
+# ReviewGate — review config for shop-web. Versioned through the pull request;
+# the bot re-reads it on every run.
 version: 1
-language: ru
+language: en
 preset: angular
 angular:
-  a11y: true             # public storefront — ARIA state, keyboard, focus
-severity_gate: critical  # 🔴 critical blocks the merge (check run); warning/comment do not
-tests: optional          # unit tests are not mandatory here — do not flag their absence
+  a11y: true               # public storefront — ARIA state, keyboard, focus
+severity_gate: critical    # 🔴 critical blocks the merge (check run); lower severities do not
+tests: optional            # unit tests are not mandatory here — do not flag their absence
 
-# The review schema. By default only model is given; if a validator is needed, you add
-# validate_model. The storefront is the face of the company, so the schema here is the maximum one: two independent
-# generators and an arbiter. More expensive than the usual one, but it catches what a single model misses.
-llm:
-  model: claude-sonnet-5          # primary generator
-  extra_generators:               # ensemble: a second generator from another vendor (multi-vendor)
-    - backend: deepseek           # DeepSeek from the installation env — an independent view, cheap
-      model: deepseek-v4-pro
-  arbiter:                        # the arbiter — the strongest model rules on the merged findings
-    model: claude-opus-4-8
+# Threshold for inline threads: anything below folds into the summary instead of
+# opening a thread. Keeps the diff readable and still shows the quiet findings.
+min_severity: minor
 
-  full_file_context: true         # full files plus imported neighbours, not only the diff
-  environment_context: true       # stack versions in the prompt — the preset's version discipline leans on them
+# ❓ Question genre — a second lens over candidates the judges dropped. Places where
+# the code cannot answer the question (intent, retry, data migration) come back as
+# questions to the author rather than as findings.
+questions: true
 
-# The collapsed 🔬 block in the summary: model calls with timings, what the judge dropped and why.
-# There is no code in the block — run metadata only. It helps calibrate the rules.
+# A re-push reviews only the files that changed since the previous run.
+incremental_review: true
+
+# The 🔬 diagnostics block in the summary: model calls with timings, what the judges
+# dropped and why. No code in it — run metadata only.
 diagnostics: true
 
-# Unambiguous mechanical fixes are rendered as a native suggestion block (one-click Apply).
+# Mechanical one-line fixes are rendered as a native suggestion block (one-click Apply).
 committable_suggestions: true
 
-# Review cost in the summary: a line with the run's tokens plus money. Money is only computed if
-# a price is set for EVERY model of the run. Price = $ per 1M tokens; currency "$" means we count directly
-# in dollars, no exchange rate needed.
+# Review schema (canon 2.0): roles of one shape — generators (the eyes), a judge panel
+# of at most two, and an arbiter that decides splits. This is the flagship repository,
+# so the schema is the maximum one: two independent generators from different vendors,
+# two judges and a chairman.
+llm:
+  generators:                     # the eyes; the first one is primary
+    - model: claude-sonnet-5
+      effort: max
+    - backend: deepseek           # DeepSeek from the installation env — an independent view
+      model: deepseek-v4-pro
+  judges:                         # agreement of the two decides a finding's fate
+    - model: claude-opus-4-8
+    - model: claude-opus-5
+      effort: max
+  arbiter:                        # chairman — only where the judges disagree
+    model: claude-fable-5
+    effort: max
+  full_file_context: true         # full files plus imported neighbours, not only the diff
+  environment_context: true       # stack versions in the prompt
+
+# Review cost in the summary. Money is only computed when a price is set for EVERY model
+# of the run — a missing entry silently drops the money line. Price = $ per 1M tokens.
 cost:
   show: true
   currency: "$"
   models:
     claude-fable-5:    { input: 10, output: 50 }
+    claude-opus-5:     { input: 5,  output: 25 }
     claude-opus-4-8:   { input: 5,  output: 25 }
     claude-sonnet-5:   { input: 3,  output: 15 }
     claude-sonnet-4-6: { input: 3,  output: 15 }
     claude-haiku-4-5:  { input: 1,  output: 5 }
     deepseek-v4-pro:   { input: 0.5, output: 2 }
 
-# The bot answers replies in its own review threads and @mentions in other people's threads.
+# The bot answers replies in its own threads and @mentions in other people's threads.
 reply:
   enabled: true
   max_replies_per_thread: 3
 
-# We review pull requests from a working branch into an integration one; back-merges and syncs are skipped quietly.
+# Review pull requests targeting these branches; back-merges and syncs are skipped quietly.
 integration_branches:
   - main
   - "release/**"
 
-# Team rules = only what our ESLint/Stylelint does NOT catch. The id becomes the finding's ruleId,
-# and (ADR-XXX) points at our own canon in docs/adr.
+# Team rules = only what our ESLint/Stylelint does NOT catch. The id becomes the finding's
+# ruleId, and (ADR-XXX) points at our own canon in docs/adr.
 rules:
   # ── Layers and boundaries ──
   - id: state-through-facade
@@ -74,7 +93,7 @@ rules:
     description: "Input fields that drive an API request must use debounceTime of at least 300 ms plus distinctUntilChanged. Without it a request goes out on every keystroke (ADR-004)."
     severity: warning
   - id: flat-pipe
-    description: "Keep the pipe flat: a callback longer than roughly 3 lines moves into a private method; side effects belong strictly in tap() (ADR-003)."
+    description: "Keep the pipe flat: a callback longer than roughly 3 lines moves into a private method, and side effects belong strictly in tap() (ADR-003)."
     severity: warning
 
   # ── Data and screen states ──
@@ -82,7 +101,7 @@ rules:
     description: "Every data load handles three states: loading, error, empty result. A missing error branch is a defect, not an unfinished touch: the user is left with a skeleton forever (ADR-004)."
     severity: warning
   - id: money-in-minor-units
-    description: "Money is stored and passed as an integer number of cents. parseFloat/toFixed and floating-point arithmetic over dollar amounts are forbidden; formatting goes through MoneyPipe only (ADR-005)."
+    description: "Money is stored and passed as an integer number of minor units. parseFloat/toFixed and floating-point arithmetic over currency are forbidden; formatting goes through MoneyPipe only (ADR-005)."
     severity: critical
   - id: dead-data-flow
     description: "Dead streams: a subscription whose only action is to unsubscribe; a field or branch duplicating an existing stream after a refactor; a computed value that is never rendered. Fields of server DTOs do not count as dead."
@@ -112,8 +131,8 @@ rules:
     description: "Text the user sees is set through i18n keys, not as strings in the template (ADR-009)."
     severity: comment
 
-# Explicit team assumptions — "this is not a problem, do not flag it". The generator, the judge and
-# the thread replies all see them; a whole class of false positives goes quiet.
+# Explicit team assumptions — classes of NON-problems. The generator, the judges and the
+# thread replies all see them, so a whole family of false positives goes quiet.
 dont_flag:
   - "Test attributes and locators (data-testid) belong to the QA team — we do not comment on their naming or uniqueness"
   - "Inline templates in small presentational components are our convention — do not propose moving them to a separate file"
@@ -136,7 +155,7 @@ review_prompt:
   mode: extend
   text: |
     The storefront is public and indexed by search engines, so also look at:
-    - The markup of product cards and prices: broken semantics hits search results, not just layout.
+    - The markup of product cards and prices: broken semantics hits the search results, not just the layout.
     - Data arriving from query parameters and external links: nobody has validated it.
     - How the screen behaves on an empty or partial API response — the catalogue must stay alive.
     Do not touch pure style issues or anything the linter already catches.
