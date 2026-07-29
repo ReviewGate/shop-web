@@ -1,7 +1,7 @@
 # Changelog
 
 Format — [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
-[semver](https://semver.org/lang/ru/).
+[semver](https://semver.org/).
 
 Edits to the public `@Input()`/`@Output()` of shared components land here without exception —
 they are breaking changes for neighbouring teams (ADR-006).
