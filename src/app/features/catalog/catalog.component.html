@@ -16,6 +16,8 @@
     />
   </div>
 
+  <shop-catalog-filter (brandSelected)="onBrandSelected($event)" />
+
   @if (state$ | async; as state) {
     @switch (state.status) {
       @case ('loading') {
@@ -49,7 +51,7 @@
           </p>
 
           <ul class="catalog__grid">
-            @for (product of state.products; track product.id) {
+            @for (product of state.products; track $index) {
               <li class="catalog__cell">
                 <article class="product-card">
                   <img

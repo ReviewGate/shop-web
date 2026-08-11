@@ -4,6 +4,7 @@ import {
   Observable,
   Subject,
   catchError,
+  combineLatest,
   debounceTime,
   distinctUntilChanged,
   map,
@@ -53,6 +54,7 @@ export class CatalogFacade {
   readonly initialSearchQuery = this.storage.getItem(SEARCH_QUERY_STORAGE_KEY) ?? '';
 
   private readonly searchQueries = new BehaviorSubject<string>(this.initialSearchQuery);
+  private readonly selectedBrand = new BehaviorSubject<string | null>(null);
   private readonly retryRequests = new Subject<void>();
 
   /** Input is held back and de-duplicated, while a retry after an error goes out at once with the same text. */
@@ -61,15 +63,27 @@ export class CatalogFacade {
     this.retryRequests.pipe(map(() => this.searchQueries.value)),
   );
 
-  readonly state$: Observable<CatalogState> = this.requestedQueries$.pipe(
-    tap((query) => this.rememberQuery(query)),
-    switchMap((query) => this.loadProducts(query)),
+  readonly state$: Observable<CatalogState> = combineLatest([
+    this.requestedQueries$,
+    this.selectedBrand,
+  ]).pipe(
+    tap(([query]) => this.rememberQuery(query)),
+    switchMap(([query, brand]) => this.loadProducts(query, brand)),
     startWith(LOADING_STATE),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
+  /** Brands for the catalogue filter: delegated to the API; on error an empty list (the filter stays hidden). */
+  readonly brands$: Observable<readonly string[]> = this.api.fetchBrands().pipe(
+    catchError(() => of<readonly string[]>([])),
+  );
+
   search(query: string): void {
     this.searchQueries.next(query);
+  }
+
+  filterByBrand(brand: string | null): void {
+    this.selectedBrand.next(brand);
   }
 
   retry(): void {
@@ -80,8 +94,8 @@ export class CatalogFacade {
     return this.cart.addItem(productId);
   }
 
-  private loadProducts(query: string): Observable<CatalogState> {
-    return this.api.searchProducts(query).pipe(
+  private loadProducts(query: string, brand: string | null): Observable<CatalogState> {
+    return this.api.searchProducts(query, brand).pipe(
       map((products): CatalogState => ({ status: 'ready', products })),
       startWith(LOADING_STATE),
       catchError(() => of(ERROR_STATE)),

@@ -30,6 +30,11 @@
 .cart-badge__count {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  transition: transform 0.15s ease;
+}
+
+.cart-badge--bumped .cart-badge__count {
+  transform: scale(1.35);
 }
 
 .cart-badge--compact {

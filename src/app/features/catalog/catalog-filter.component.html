@@ -1,0 +1,26 @@
+@let brands = brands$ | async;
+
+@if (brands && brands.length > 0) {
+  <div class="catalog-filter" role="group" aria-label="Filter by brand">
+    <button
+      type="button"
+      class="catalog-filter__chip"
+      [class.catalog-filter__chip--active]="activeBrand() === null"
+      (click)="onSelect(null)"
+    >
+      All
+    </button>
+
+    @for (brand of brands; track brand) {
+      <button
+        type="button"
+        class="catalog-filter__chip"
+        [class.catalog-filter__chip--active]="activeBrand() === brand"
+        [attr.aria-pressed]="activeBrand() === brand"
+        (click)="onSelect(brand)"
+      >
+        {{ brand }}
+      </button>
+    }
+  </div>
+}
